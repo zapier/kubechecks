@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/argoproj/argo-cd/gitops-engine/pkg/diff"
 	"github.com/argoproj/argo-cd/gitops-engine/pkg/sync/resource"
+	"github.com/argoproj/argo-cd/gitops-engine/pkg/utils/kube"
 	"github.com/argoproj/argo-cd/v3/pkg/apis/application/v1alpha1"
 	"github.com/ghodss/yaml"
 	"github.com/pkg/errors"
@@ -30,6 +32,15 @@ func Check(_ context.Context, request checks.Request) (msg.Result, error) {
 		waves, err := phasesAndWaves(obj)
 		if err != nil {
 			return msg.Result{}, errors.Wrap(err, "failed to get phases and waves")
+		}
+		if len(waves) == 0 {
+			continue
+		}
+
+		// hook resources are rendered verbatim into the PR/MR comment, so mask
+		// secret values the same way Argo CD does in its UI and diffs
+		if obj, err = hideSecretData(obj); err != nil {
+			return msg.Result{}, errors.Wrap(err, "failed to hide secret data")
 		}
 		for _, hookInfo := range waves {
 			grouped.addResource(hookInfo.hookType, hookInfo.hookWave, obj)
@@ -83,6 +94,19 @@ func Check(_ context.Context, request checks.Request) (msg.Result, error) {
 		Details:           strings.Join(phaseDetails, "\n\n"),
 		NoChangesDetected: false,
 	}, nil
+}
+
+// hideSecretData replaces the values of a core v1 Secret's data and stringData
+// with Argo CD's "++++++++" placeholder, keeping the keys visible. Other
+// objects are returned unchanged.
+func hideSecretData(obj *unstructured.Unstructured) (*unstructured.Unstructured, error) {
+	gvk := obj.GroupVersionKind()
+	if gvk.Group != "" || gvk.Kind != kube.SecretKind {
+		return obj, nil
+	}
+
+	hidden, _, err := diff.HideSecretData(obj, nil, nil)
+	return hidden, err
 }
 
 func plural[T any](items []T, singular, plural string) string {
