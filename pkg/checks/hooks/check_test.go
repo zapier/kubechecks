@@ -207,8 +207,8 @@ metadata:
 
 func TestCheckRedactsSecretData(t *testing.T) {
 	const (
-		privateKey = "-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY-----" # gitleaks:allow
-		password   = "hunter2" # gitleaks:allow
+		privateKey = "-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY-----" // gitleaks:allow
+		password   = "hunter2"                                                                // gitleaks:allow
 	)
 	encodedKey := base64.StdEncoding.EncodeToString([]byte(privateKey))
 
