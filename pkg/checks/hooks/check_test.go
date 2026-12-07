@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"testing"
 
@@ -197,6 +198,70 @@ metadata:
     helm.sh/hook-weight: "5"
   name: helmPostInstallHookWithWeight
   namespace: other-namespace
+` + triple + `
+</details>
+</details>
+</details>`
+	assert.Equal(t, expected, res.Details)
+}
+
+func TestCheckRedactsSecretData(t *testing.T) {
+	const (
+		privateKey = "-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY-----" // gitleaks:allow
+		password   = "hunter2"                                                                // gitleaks:allow
+	)
+	encodedKey := base64.StdEncoding.EncodeToString([]byte(privateKey))
+
+	hookSecret := data{
+		"apiVersion": "v1",
+		"kind":       "Secret",
+		"type":       "kubernetes.io/tls",
+		"metadata": data{
+			"name":      "webhook-cert",
+			"namespace": "some-namespace",
+			"annotations": data{
+				"helm.sh/hook": "pre-install",
+			},
+		},
+		"data": data{
+			"tls.key": encodedKey,
+		},
+		"stringData": data{
+			"password": password,
+		},
+	}
+
+	res, err := Check(context.Background(), checks.Request{
+		JsonManifests: []string{toJson(hookSecret)},
+	})
+	require.NoError(t, err)
+
+	for _, leaked := range []string{privateKey, encodedKey, password, base64.StdEncoding.EncodeToString([]byte(password))} {
+		assert.NotContains(t, res.Details, leaked)
+	}
+
+	triple := "```"
+	expected := `<details>
+<summary>PreSync phase (1 wave)</summary>
+
+<details>
+<summary>Wave 0 (1 resource)</summary>
+
+<details>
+<summary>v1/Secret some-namespace/webhook-cert</summary>
+
+` + triple + `yaml
+apiVersion: v1
+data:
+  password: ++++++++
+  tls.key: ++++++++
+kind: Secret
+metadata:
+  annotations:
+    helm.sh/hook: pre-install
+  name: webhook-cert
+  namespace: some-namespace
+type: kubernetes.io/tls
 ` + triple + `
 </details>
 </details>
