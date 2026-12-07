@@ -105,6 +105,14 @@ func hideSecretData(obj *unstructured.Unstructured) (*unstructured.Unstructured,
 		return obj, nil
 	}
 
+	for _, field := range []string{"data", "stringData"} {
+		if value, exists := obj.Object[field]; exists && value != nil {
+			if _, ok := value.(map[string]any); !ok {
+				return nil, fmt.Errorf("invalid Secret %s: expected an object", field)
+			}
+		}
+	}
+
 	hidden, _, err := diff.HideSecretData(obj, nil, nil)
 	return hidden, err
 }
