@@ -199,6 +199,47 @@ patches:
 		assert.Contains(t, files, "testdir/patch.yaml")
 	})
 
+	t.Run("ConfigMapAndSecretGenerators", func(t *testing.T) {
+		sourceFS := fstest.MapFS{
+			"overlay/kustomization.yaml": &fstest.MapFile{
+				Data: []byte(`resources: ["../base"]`),
+			},
+			"base/kustomization.yaml": &fstest.MapFile{
+				Data: []byte(`
+configMapGenerator:
+- name: files
+  files:
+  - app.properties
+  - renamed.json=config/settings.json
+  literals:
+  - key=value
+- name: envs
+  envs:
+  - config/config.env
+secretGenerator:
+- name: secret
+  files:
+  - tls.crt=certs/tls.crt
+- name: old-env
+  env: secret.env
+`),
+			},
+		}
+
+		files, dirs, err := ProcessKustomizationFile(sourceFS, filepath.Join("overlay", "kustomization.yaml"))
+		require.NoError(t, err)
+		assert.Empty(t, dirs)
+		assert.ElementsMatch(t, []string{
+			"overlay/kustomization.yaml",
+			"base/kustomization.yaml",
+			"base/app.properties",
+			"base/config/settings.json",
+			"base/config/config.env",
+			"base/certs/tls.crt",
+			"base/secret.env",
+		}, files)
+	})
+
 	t.Run("PatchesJson6902", func(t *testing.T) {
 		kustContent := `
 patchesJson6902:
