@@ -482,6 +482,58 @@ resources:
 			},
 		},
 
+		"kustomize-generator-files-are-copied": {
+			pullRequest: vcs.PullRequest{
+				CloneURL: "git@github.com:testuser/testrepo.git",
+				BaseRef:  "main",
+				HeadRef:  "update-code",
+			},
+			app: v1alpha1.Application{
+				Spec: v1alpha1.ApplicationSpec{
+					Sources: []v1alpha1.ApplicationSource{
+						{
+							RepoURL:        "git@github.com:testuser/testrepo.git",
+							Path:           "app1/",
+							TargetRevision: "main",
+						},
+					},
+				},
+			},
+			filesByRepo: map[repoTarget]set[string]{
+				repoTarget{"git@github.com:testuser/testrepo.git", "main"}: newSet[string](
+					"base/app.properties",
+					"base/config/settings.json",
+					"base/secret.env",
+				),
+			},
+			filesByRepoWithContent: map[repoTarget]map[string]string{
+				repoTarget{"git@github.com:testuser/testrepo.git", "main"}: {
+					"app1/kustomization.yaml": `apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- ../base`,
+					"base/kustomization.yaml": `apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+configMapGenerator:
+- name: config
+  files:
+  - app.properties
+  - renamed.json=config/settings.json
+secretGenerator:
+- name: secret
+  envs:
+  - secret.env`,
+				},
+			},
+			expectedFiles: map[string]repoTargetPath{
+				"app1/kustomization.yaml":   {"git@github.com:testuser/testrepo.git", "main", "app1/kustomization.yaml"},
+				"base/kustomization.yaml":   {"git@github.com:testuser/testrepo.git", "main", "base/kustomization.yaml"},
+				"base/app.properties":       {"git@github.com:testuser/testrepo.git", "main", "base/app.properties"},
+				"base/config/settings.json": {"git@github.com:testuser/testrepo.git", "main", "base/config/settings.json"},
+				"base/secret.env":           {"git@github.com:testuser/testrepo.git", "main", "base/secret.env"},
+			},
+		},
+
 		"wildcard-value-files-are-expanded": {
 			pullRequest: vcs.PullRequest{
 				CloneURL: "git@github.com:testuser/testrepo.git",

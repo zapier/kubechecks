@@ -85,6 +85,14 @@ func (p processor) processDir(sourceFS fs.FS, relBase string) (files, dirs []str
 	files = append(files, kust.Crds...)
 	files = append(files, kust.Transformers...)
 
+	for _, generator := range kust.ConfigMapGenerator {
+		files = append(files, kvSourceFiles(generator.KvPairSources)...)
+	}
+
+	for _, generator := range kust.SecretGenerator {
+		files = append(files, kvSourceFiles(generator.KvPairSources)...)
+	}
+
 	for _, helm := range kust.HelmCharts {
 		files = append(files, helm.ValuesFile)
 	}
@@ -143,6 +151,26 @@ func (p processor) processDir(sourceFS fs.FS, relBase string) (files, dirs []str
 	}
 
 	return allFiles, allDirs, nil
+}
+
+// kvSourceFiles returns the files that a configMapGenerator or secretGenerator reads.
+func kvSourceFiles(sources types.KvPairSources) []string {
+	var files []string
+
+	for _, source := range sources.FileSources {
+		// a file source is either "path" or "key=path"
+		if _, path, ok := strings.Cut(source, "="); ok {
+			source = path
+		}
+		files = append(files, source)
+	}
+
+	files = append(files, sources.EnvSources...)
+	if sources.EnvSource != "" {
+		files = append(files, sources.EnvSource)
+	}
+
+	return files
 }
 
 func cleanPaths(relativeBase string, paths []string) []string {
