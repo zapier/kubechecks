@@ -88,38 +88,38 @@ func (v2a VcsToArgoMap) WalkKustomizeApps(cloneURL string, rootFS fs.FS) *AppDir
 	return result
 }
 
-func (v2a VcsToArgoMap) processApp(app v1alpha1.Application, fn func(*AppDirectory)) {
+func (v2a VcsToArgoMap) processApp(app v1alpha1.Application, fn func(string, *AppDirectory)) {
 
 	if src := app.Spec.Source; src != nil {
 		appDirectory := v2a.GetAppsInRepo(src.RepoURL)
-		fn(appDirectory)
+		fn(src.RepoURL, appDirectory)
 	}
 
 	for _, src := range app.Spec.Sources {
 		appDirectory := v2a.GetAppsInRepo(src.RepoURL)
-		fn(appDirectory)
+		fn(src.RepoURL, appDirectory)
 	}
 }
 
 func (v2a VcsToArgoMap) AddApp(app *v1alpha1.Application) {
-	v2a.processApp(*app, func(directory *AppDirectory) {
-		directory.AddApp(*app)
+	v2a.processApp(*app, func(repoURL string, directory *AppDirectory) {
+		directory.AddApp(repoURL, *app)
 	})
 }
 
 func (v2a VcsToArgoMap) UpdateApp(old *v1alpha1.Application, new *v1alpha1.Application) {
-	v2a.processApp(*old, func(directory *AppDirectory) {
-		directory.RemoveApp(*old)
+	v2a.processApp(*old, func(repoURL string, directory *AppDirectory) {
+		directory.RemoveApp(repoURL, *old)
 	})
 
-	v2a.processApp(*new, func(directory *AppDirectory) {
-		directory.AddApp(*new)
+	v2a.processApp(*new, func(repoURL string, directory *AppDirectory) {
+		directory.AddApp(repoURL, *new)
 	})
 }
 
 func (v2a VcsToArgoMap) DeleteApp(app *v1alpha1.Application) {
-	v2a.processApp(*app, func(directory *AppDirectory) {
-		directory.RemoveApp(*app)
+	v2a.processApp(*app, func(repoURL string, directory *AppDirectory) {
+		directory.RemoveApp(repoURL, *app)
 	})
 }
 
