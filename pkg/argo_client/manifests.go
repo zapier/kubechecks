@@ -62,16 +62,21 @@ func (a *ArgoClient) GetManifests(ctx context.Context, name string, app v1alpha1
 // preprocessSources splits the content sources from the ref sources, and transforms source refs that point at the pull
 // request's base into refs that point at the pull request's head. This is necessary to generate manifests based on what
 // the world will look like _after_ the branch gets merged in.
+//
+// The returned sources are deep copies. Packaging rewrites the paths of referenced value files, and the app is shared
+// with later checks, which still need the original paths.
 func preprocessSources(app *v1alpha1.Application, pullRequest vcs.PullRequest) ([]v1alpha1.ApplicationSource, []v1alpha1.ApplicationSource) {
 	if !app.Spec.HasMultipleSources() {
-		return []v1alpha1.ApplicationSource{app.Spec.GetSource()}, nil
+		source := app.Spec.GetSource()
+		return []v1alpha1.ApplicationSource{*source.DeepCopy()}, nil
 	}
 
 	// collect all ref sources, map by name
 	var contentSources []v1alpha1.ApplicationSource
 	var refSources []v1alpha1.ApplicationSource
 
-	for _, source := range app.Spec.Sources {
+	for _, appSource := range app.Spec.Sources {
+		source := *appSource.DeepCopy()
 		if source.Ref == "" {
 			contentSources = append(contentSources, source)
 			continue

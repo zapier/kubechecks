@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/argoproj/argo-cd/v3/pkg/apis/application/v1alpha1"
@@ -244,6 +245,21 @@ func TestPreprocessSources(t *testing.T) {
 		assert.Equal(t, "main", sources[0].TargetRevision)
 		require.Len(t, refs, 1)
 		assert.Equal(t, "staging", refs[0].TargetRevision)
+	})
+
+	t.Run("one source is not shared with the app", func(t *testing.T) {
+		app := &v1alpha1.Application{
+			Spec: v1alpha1.ApplicationSpec{
+				Source: &v1alpha1.ApplicationSource{
+					Helm: &v1alpha1.ApplicationSourceHelm{ValueFiles: []string{"values.yaml"}},
+				},
+			},
+		}
+
+		sources, _ := preprocessSources(app, vcs.PullRequest{})
+		require.Len(t, sources, 1)
+		sources[0].Helm.ValueFiles[0] = "changed.yaml"
+		assert.Equal(t, []string{"values.yaml"}, app.Spec.Source.Helm.ValueFiles)
 	})
 }
 
@@ -601,6 +617,7 @@ dependencies:
 			repoDirs, fileContentByRepo := createTestRepos(t, tc.filesByRepo, tc.filesByRepoWithContent)
 
 			// split sources from refs
+			originalApp := tc.app.DeepCopy()
 			sources, refs := preprocessSources(&tc.app, tc.pullRequest)
 			require.Len(t, sources, 1)
 			source := sources[0]
@@ -623,6 +640,9 @@ dependencies:
 			path, err := packageApp(ctx, source, refs, repo, getRepo)
 			require.NoError(t, err)
 
+			// ensure that the app can be packaged again by a later check
+			assert.Equal(t, *originalApp, tc.app, "the app has been changed")
+
 			// ensure that only the expected files were copied
 			actualFiles := makeRelPathFilesSet(t, path)
 			expectedFilesSet := makeExpectedFilesSet(t, tc.expectedFiles)
@@ -642,6 +662,89 @@ dependencies:
 			}
 		})
 	}
+}
+
+func TestPackageAppMoreThanOnce(t *testing.T) {
+	appRepo := repoTarget{"git@github.com:testuser/testrepo.git", "main"}
+	valuesRepo := repoTarget{"git@github.com:testuser/otherrepo.git", "main"}
+
+	repoDirs, _ := createTestRepos(t, map[repoTarget]set[string]{
+		appRepo:    newSet[string]("app1/values.yaml", "app2/values.yaml"),
+		valuesRepo: newSet[string]("base.yaml", "env/staging.yaml"),
+	}, nil)
+
+	app := &v1alpha1.Application{
+		Spec: v1alpha1.ApplicationSpec{
+			Sources: []v1alpha1.ApplicationSource{
+				{
+					RepoURL:        appRepo.repo,
+					Path:           "app1/",
+					TargetRevision: appRepo.target,
+					Helm: &v1alpha1.ApplicationSourceHelm{
+						ValueFiles: []string{"values.yaml", "$values/base.yaml", "$values/env/staging.yaml"},
+					},
+				},
+				{
+					RepoURL:        appRepo.repo,
+					Path:           "app2/",
+					TargetRevision: appRepo.target,
+					Helm: &v1alpha1.ApplicationSourceHelm{
+						IgnoreMissingValueFiles: true,
+						ValueFiles:              []string{"$values/missing.yaml", "$values/base.yaml"},
+					},
+				},
+				{
+					Ref:            "values",
+					RepoURL:        valuesRepo.repo,
+					TargetRevision: valuesRepo.target,
+				},
+			},
+		},
+	}
+	originalApp := app.DeepCopy()
+
+	expectedValueFiles := [][]string{
+		{"values.yaml", "../.refs/values/base.yaml", "../.refs/values/env/staging.yaml"},
+		{"../.refs/values/missing.yaml", "../.refs/values/base.yaml"},
+	}
+
+	getRepo := func(ctx context.Context, cloneURL, branchName string) (*git.Repo, error) {
+		repo, ok := repoDirs[hash(t, repoTarget{cloneURL, branchName})]
+		if !ok {
+			return nil, errors.New("repo not found")
+		}
+		return repo, nil
+	}
+
+	// packages every source of the app, as a check does
+	packageSources := func() {
+		sources, refs := preprocessSources(app, vcs.PullRequest{})
+		if !assert.Len(t, sources, len(expectedValueFiles)) {
+			return
+		}
+
+		for i, source := range sources {
+			path, err := packageApp(context.Background(), source, refs, repoDirs[hash(t, appRepo)], getRepo)
+			if !assert.NoError(t, err) {
+				return
+			}
+			assert.NoError(t, os.RemoveAll(path))
+			assert.Equal(t, expectedValueFiles[i], source.Helm.ValueFiles)
+		}
+	}
+
+	// one after the other
+	packageSources()
+	packageSources()
+	assert.Equal(t, originalApp, app)
+
+	// at the same time
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Go(packageSources)
+	}
+	wg.Wait()
+	assert.Equal(t, originalApp, app)
 }
 
 func makeExpectedFilesSet(t *testing.T, files map[string]repoTargetPath) set[string] {
