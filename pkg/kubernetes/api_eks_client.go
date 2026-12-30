@@ -165,7 +165,7 @@ type transportWrapper struct {
 	refresher *TokenRefresher
 }
 
-// RoundTrip will perform the refrsh token before each request
+// RoundTrip will perform the refresh token before each request
 func (t *transportWrapper) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err := t.refresher.refreshToken(req.Context()); err != nil {
 		// log the error and continue with the request

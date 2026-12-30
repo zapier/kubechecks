@@ -4,7 +4,7 @@
 # /////////////////////////////////////////////////////////////////////////////
 
 def copy_test_appsets(cfg):
-    # Load the terraform url we output, default to gitlab if cant find a vcs-type variable
+    # Load the terraform url we output, default to gitlab if can't find a vcs-type variable
     vcsPath = "./localdev/terraform/{}/project.url".format(cfg.get('vcs-type', 'gitlab'))
     print("Path to url: " + vcsPath)
     projectUrl=str(read_file(vcsPath, "")).strip('\n')

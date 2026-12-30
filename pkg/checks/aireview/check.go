@@ -366,7 +366,7 @@ func extractHelmValues(request checks.Request) string {
 			}
 			data, err := os.ReadFile(filePath)
 			if err != nil {
-				// some app doesn't have values-<clusterName>.yaml and will error here, dont bother print them.
+				// some app doesn't have values-<clusterName>.yaml and will error here, don't bother print them.
 				continue
 			}
 			// Include the file path that matches the PR's changed files list

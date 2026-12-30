@@ -50,7 +50,7 @@ type toEmoji interface {
 
 // Message type that allows concurrent updates
 // Has a reference to the owner/repo (ie zapier/kubechecks),
-// the PR/MR id, and the actual messsage
+// the PR/MR id, and the actual message
 type Message struct {
 	Name    string
 	Owner   string

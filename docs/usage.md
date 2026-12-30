@@ -98,7 +98,7 @@ come from; only how the location is resolved differs.
 
 ## Configuration
 
-`kubechecks` can be configured to meet your specific set up through the use of enviornment variables defined in your provided `values.yaml`.
+`kubechecks` can be configured to meet your specific set up through the use of environment variables defined in your provided `values.yaml`.
 
 The full list of supported environment variables is described below:
 
