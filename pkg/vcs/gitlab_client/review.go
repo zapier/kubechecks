@@ -30,7 +30,7 @@ func (c *Client) PostReviewSuggestions(ctx context.Context, pr vcs.PullRequest, 
 		return nil
 	}
 
-	// Get MR diff refs for position fields, DiffRefs arent available with the webhook MR requests payload,
+	// Get MR diff refs for position fields, DiffRefs aren't available with the webhook MR requests payload,
 	// this is the simplest way to find the Refs.
 	mr, _, err := c.c.MergeRequests.GetMergeRequest(pr.FullName, int64(pr.CheckID), nil, gitlab.WithContext(ctx))
 	if err != nil {

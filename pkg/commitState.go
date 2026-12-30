@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// CommitState is an enum for represnting the state of a commit for posting via CommitStatus
+// CommitState is an enum for representing the state of a commit for posting via CommitStatus
 type CommitState uint8
 
 // must be in order of best to worst, in order for WorstState to work

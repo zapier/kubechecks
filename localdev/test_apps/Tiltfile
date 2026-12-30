@@ -7,7 +7,7 @@ k8s_kind('Applications', api_version="apiextensions.k8s.io/v1")
 
 def install_test_apps(cfg):
     if config.tilt_subcommand != 'down':
-        # Load the terraform url we output, default to gitlab if cant find a vcs-type variable
+        # Load the terraform url we output, default to gitlab if can't find a vcs-type variable
         vcsPath = "./localdev/terraform/{}/project.url".format(cfg.get('vcs-type', 'gitlab'))
         print("Path to url: " + vcsPath)
         projectUrl=str(read_file(vcsPath, "")).strip('\n')

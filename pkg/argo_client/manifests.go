@@ -78,7 +78,7 @@ func preprocessSources(app *v1alpha1.Application, pullRequest vcs.PullRequest) (
 		}
 
 		/*
-			This is to make sure that the respository server understands where to pull the values.yaml file from.
+			This is to make sure that the repository server understands where to pull the values.yaml file from.
 
 			Or put differently:
 

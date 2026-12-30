@@ -150,7 +150,7 @@ func applyTemplatePatch(app *argov1alpha1.Application, templatePatch string) (*a
 
 	appString, err := json.Marshal(app)
 	if err != nil {
-		return nil, fmt.Errorf("error while marhsalling Application %w", err)
+		return nil, fmt.Errorf("error while marshalling Application %w", err)
 	}
 
 	convertedTemplatePatch, err := utils.ConvertYAMLToJSON(templatePatch)
@@ -172,7 +172,7 @@ func applyTemplatePatch(app *argov1alpha1.Application, templatePatch string) (*a
 	finalApp := argov1alpha1.Application{}
 	err = json.Unmarshal(data, &finalApp)
 	if err != nil {
-		return nil, fmt.Errorf("error while unmarhsalling patched application: %w", err)
+		return nil, fmt.Errorf("error while unmarshalling patched application: %w", err)
 	}
 
 	// Prevent changes to the `project` field. This helps prevent malicious template patches

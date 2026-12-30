@@ -97,7 +97,7 @@ def local_terraform_resource(
 
   if config.tilt_subcommand == 'down':
     local_resource(name, "true")
-    # grab outputs before we destory in case they are used elsewhere
+    # grab outputs before we destroy in case they are used elsewhere
     outputs = getOutputs()
     destroy()
     return
