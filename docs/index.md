@@ -18,7 +18,7 @@ been using it internally for awhile now, and we think it's pretty great; and we 
 
 Some great features:
 
-- Supports Github and Gitlab.
+- Supports Github, Gitlab and Gitea/Forgejo.
 - Clear visibility into what new commits will actually change against your live applications
 - Validate your manifests are production-ready via multiple checks automatically
 

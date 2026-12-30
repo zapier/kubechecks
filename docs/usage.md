@@ -7,7 +7,7 @@
 ### Requirements
 
 1. Kubernetes Cluster
-2. Github/Gitlab token (for authenticating to the repository)
+2. Github/Gitlab/Gitea token (for authenticating to the repository)
 3. ArgoCD
 
 ### Helm Installation
@@ -162,10 +162,10 @@ The full list of supported environment variables is described below:
 |`KUBECHECKS_SCHEMAS_LOCATION`|Sets schema locations to be used for every check request. An absolute path on the host, or a git url in either git or http(s) format, is used as given. A relative path names a directory inside the repository being checked, so that schemas committed alongside the manifests that use them are found. Any location may be a kubeconform path template, such as ".github/schemas/{{ .ResourceKind }}_{{ .ResourceAPIVersion }}.json", when the files are not named "<kind>-<group>-<version>.json".|`[]`|
 |`KUBECHECKS_SHOW_DEBUG_INFO`|Set to true to print debug info to the footer of MR comments.|`false`|
 |`KUBECHECKS_TIDY_OUTDATED_COMMENTS_MODE`|Sets the mode to use when tidying outdated comments. One of hide, delete.|`hide`|
-|`KUBECHECKS_VCS_BASE_URL`|VCS base url, useful if self hosting gitlab, enterprise github, etc.||
+|`KUBECHECKS_VCS_BASE_URL`|VCS base url, useful if self hosting gitlab, gitea, enterprise github, etc.||
 |`KUBECHECKS_VCS_EMAIL`|VCS Email.||
 |`KUBECHECKS_VCS_TOKEN`|VCS API token.||
-|`KUBECHECKS_VCS_TYPE`|VCS type. One of gitlab or github.|`gitlab`|
+|`KUBECHECKS_VCS_TYPE`|VCS type. One of gitlab, github or gitea (also for Forgejo).|`gitlab`|
 |`KUBECHECKS_VCS_UPLOAD_URL`|VCS upload url, required for enterprise github.||
 |`KUBECHECKS_VCS_USERNAME`|VCS Username.||
 |`KUBECHECKS_WEBHOOK_REPOSITORIES`|Repositories that kubechecks ensures have a webhook pointing at it. Accepts clone urls (https or ssh) or 'owner/repo' paths. Requires 'webhook-url-base'.|`[]`|
