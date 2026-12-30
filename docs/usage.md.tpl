@@ -7,7 +7,7 @@
 ### Requirements
 
 1. Kubernetes Cluster
-2. Github/Gitlab token (for authenticating to the repository)
+2. Github/Gitlab/Gitea token (for authenticating to the repository)
 3. ArgoCD
 
 ### Helm Installation

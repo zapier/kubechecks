@@ -37,7 +37,7 @@ func (c *Client) ParseHook(ctx context.Context, r *http.Request, request []byte)
 	switch p := payload.(type) {
 	case *github.PullRequestEvent:
 		switch p.GetAction() {
-		case "opened", "synchronize", "reopened", "edited":
+		case "opened", "synchronize", "synchronized", "reopened", "edited":
 			log.Info().Str("action", p.GetAction()).Msg("handling Github event from PR")
 			return c.buildRepoFromEvent(p), nil
 		default:

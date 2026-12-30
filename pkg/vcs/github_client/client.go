@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/bradleyfalzon/ghinstallation/v2"
@@ -85,11 +86,20 @@ func CreateGithubClient(ctx context.Context, cfg config.ServerConfig) (*Client, 
 		shurcoolClient = githubv4.NewEnterpriseClient(githubUrl, githubClient)
 	}
 
+	var repositories RepositoriesServices = googleClient.Repositories
+	if cfg.VcsType == "gitea" {
+		googleClient.BaseURL, err = url.Parse(giteaAPIURL(cfg))
+		if err != nil {
+			return nil, errors.Wrap(err, "failed to parse gitea url")
+		}
+		repositories = giteaRepositories{repositories, googleClient}
+	}
+
 	client := &Client{
 		cfg: cfg,
 		googleClient: &GClient{
 			PullRequests: PullRequestsService{googleClient.PullRequests},
-			Repositories: RepositoriesService{googleClient.Repositories},
+			Repositories: RepositoriesService{repositories},
 			Issues:       IssuesService{googleClient.Issues},
 		},
 		shurcoolClient: shurcoolClient,

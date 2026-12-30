@@ -55,11 +55,11 @@ func init() {
 			withShortHand("l"),
 	)
 	boolFlag(flags, "persist-log-level", "Persists the set log level down to other module loggers.")
-	stringFlag(flags, "vcs-base-url", "VCS base url, useful if self hosting gitlab, enterprise github, etc.")
+	stringFlag(flags, "vcs-base-url", "VCS base url, useful if self hosting gitlab, gitea, enterprise github, etc.")
 	stringFlag(flags, "vcs-upload-url", "VCS upload url, required for enterprise github.")
-	stringFlag(flags, "vcs-type", "VCS type. One of gitlab or github. Defaults to gitlab.",
+	stringFlag(flags, "vcs-type", "VCS type. One of gitlab, github or gitea (also for Forgejo). Defaults to gitlab.",
 		newStringOpts().
-			withChoices("github", "gitlab").
+			withChoices("github", "gitlab", "gitea").
 			withDefault("gitlab"))
 	stringFlag(flags, "vcs-token", "VCS API token.")
 	stringFlag(flags, "vcs-username", "VCS Username.")

@@ -56,6 +56,8 @@ func New(ctx context.Context, cfg config.ServerConfig) (Container, error) {
 		ctr.VcsClient, err = gitlab_client.CreateGitlabClient(ctx, cfg)
 	case "github":
 		ctr.VcsClient, err = github_client.CreateGithubClient(ctx, cfg)
+	case "gitea":
+		ctr.VcsClient, err = github_client.CreateGiteaClient(ctx, cfg)
 	default:
 		err = fmt.Errorf("unknown vcs-type: %q", cfg.VcsType)
 	}
