@@ -89,7 +89,8 @@ func preprocessSources(app *v1alpha1.Application, pullRequest vcs.PullRequest) (
 			| repo1.git | new-feature | main      | repo1.git | staging    | no change, ref source refers to a different branch than the pull request                        |
 		*/
 		if pkg.AreSameRepos(source.RepoURL, pullRequest.CloneURL) {
-			if source.TargetRevision == pullRequest.BaseRef {
+			followsDefault := source.TargetRevision == "" || source.TargetRevision == "HEAD"
+			if source.TargetRevision == pullRequest.BaseRef || followsDefault && pullRequest.BaseRef == pullRequest.DefaultBranch {
 				source.TargetRevision = pullRequest.HeadRef
 			}
 		}

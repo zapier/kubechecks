@@ -215,6 +215,30 @@ func TestPreprocessSources(t *testing.T) {
 		assert.Equal(t, "test-ref", refs[0].TargetRevision)
 	})
 
+	t.Run("ref at HEAD follows the default branch only", func(t *testing.T) {
+		app := &v1alpha1.Application{
+			Spec: v1alpha1.ApplicationSpec{
+				Sources: []v1alpha1.ApplicationSource{
+					{RepoURL: "https://charts.example.com", Chart: "app", TargetRevision: "1.0.0"},
+					{Ref: "values", RepoURL: "https://github.com/argoproj/argo-cd.git", TargetRevision: "HEAD"},
+				},
+			},
+		}
+		pr := vcs.PullRequest{
+			CloneURL:      "https://github.com/argoproj/argo-cd.git",
+			BaseRef:       "main",
+			HeadRef:       "feature",
+			DefaultBranch: "main",
+		}
+
+		_, refs := preprocessSources(app, pr)
+		assert.Equal(t, "feature", refs[0].TargetRevision)
+
+		pr.BaseRef = "release"
+		_, refs = preprocessSources(app, pr)
+		assert.Equal(t, "HEAD", refs[0].TargetRevision)
+	})
+
 	t.Run("one source, one ref, no targetrev transform", func(t *testing.T) {
 		app := &v1alpha1.Application{
 			Spec: v1alpha1.ApplicationSpec{
