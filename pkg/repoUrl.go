@@ -38,8 +38,14 @@ func NormalizeRepoUrl(s string) (RepoURL, url.Values, error) {
 	r.Path = strings.TrimPrefix(r.Path, "/")
 	r.Path = strings.TrimSuffix(r.Path, ".git")
 
+	host := r.Host
+	if r.Scheme == "ssh" {
+		// the ssh port says nothing about where the repo is served over https
+		host = r.Hostname()
+	}
+
 	return RepoURL{
-		Host: r.Host,
+		Host: host,
 		Path: r.Path,
 	}, r.Query(), nil
 }

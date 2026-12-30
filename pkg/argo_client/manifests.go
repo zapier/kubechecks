@@ -89,7 +89,8 @@ func preprocessSources(app *v1alpha1.Application, pullRequest vcs.PullRequest) (
 			| repo1.git | new-feature | main      | repo1.git | staging    | no change, ref source refers to a different branch than the pull request                        |
 		*/
 		if pkg.AreSameRepos(source.RepoURL, pullRequest.CloneURL) {
-			if source.TargetRevision == pullRequest.BaseRef {
+			followsDefault := source.TargetRevision == "" || source.TargetRevision == "HEAD"
+			if source.TargetRevision == pullRequest.BaseRef || followsDefault && pullRequest.BaseRef == pullRequest.DefaultBranch {
 				source.TargetRevision = pullRequest.HeadRef
 			}
 		}
@@ -240,6 +241,8 @@ func (a *ArgoClient) generateManifestForExternalChart(ctx context.Context, app v
 		ProjectSourceRepos: proj.Spec.SourceRepos,
 		HasMultipleSources: app.Spec.HasMultipleSources(),
 		RefSources:         refSources,
+		// a branch pushed a moment ago is missing from the revisions the repo-server caches
+		NoRevisionCache: len(refs) > 0,
 	}
 
 	repoClient, conn, err := a.createRepoServerClient()
