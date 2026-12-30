@@ -82,6 +82,8 @@ func TestAreSameRepos(t *testing.T) {
 		"git-to-git":           {"git@github.com:zapier/kubechecks.git", "git@github.com:zapier/kubechecks.git", true},
 		"no-git-suffix-to-git": {"git@github.com:zapier/kubechecks", "git@github.com:zapier/kubechecks.git", true},
 		"https-to-git":         {"https://github.com/zapier/kubechecks", "git@github.com:zapier/kubechecks.git", true},
+		"ssh-port-to-https":    {"ssh://git@example.com:2222/zapier/kubechecks.git", "https://example.com/zapier/kubechecks.git", true},
+		"https-port":           {"https://example.com:8443/zapier/kubechecks.git", "https://example.com/zapier/kubechecks.git", false},
 	}
 	for name, tc := range testcases {
 		t.Run(name, func(t *testing.T) {
