@@ -241,6 +241,8 @@ func (a *ArgoClient) generateManifestForExternalChart(ctx context.Context, app v
 		ProjectSourceRepos: proj.Spec.SourceRepos,
 		HasMultipleSources: app.Spec.HasMultipleSources(),
 		RefSources:         refSources,
+		// a branch pushed a moment ago is missing from the revisions the repo-server caches
+		NoRevisionCache: len(refs) > 0,
 	}
 
 	repoClient, conn, err := a.createRepoServerClient()
