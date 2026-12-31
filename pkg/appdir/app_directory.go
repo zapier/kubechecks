@@ -2,7 +2,6 @@ package appdir
 
 import (
 	"path"
-	"path/filepath"
 	"strings"
 
 	"github.com/argoproj/argo-cd/v3/pkg/apis/application/v1alpha1"
@@ -138,27 +137,24 @@ func getTargetRevision(app v1alpha1.Application) string {
 	return app.Spec.GetSource().TargetRevision
 }
 
-func getSourcePath(app v1alpha1.Application) string {
-	return app.Spec.GetSource().Path
-}
-
 func shouldInclude(app v1alpha1.Application, targetBranch string) bool {
-	targetRevision := getTargetRevision(app)
-	if targetRevision == "" {
-		return true
-	}
-
-	if targetRevision == targetBranch {
-		return true
-	}
-
-	if targetRevision == "HEAD" {
-		if targetBranch == "main" {
+	// Consider every source: a multi-source Application whose values live in a
+	// git source (targetRevision=<branch>) must be included even when the first
+	// source is a versioned Helm chart (targetRevision=<chart version>).
+	// getTargetRevision(app) only reads app.Spec.GetSource() == Sources[0], so
+	// "chart-first" multi-source apps were incorrectly excluded from PR checks.
+	for _, source := range getSources(app) {
+		targetRevision := source.TargetRevision
+		if targetRevision == "" {
 			return true
 		}
-
-		if targetBranch == "master" {
+		if targetRevision == targetBranch {
 			return true
+		}
+		if targetRevision == "HEAD" {
+			if targetBranch == "main" || targetBranch == "master" {
+				return true
+			}
 		}
 	}
 
@@ -176,43 +172,35 @@ func (d *AppDirectory) GetApps(filter func(stub v1alpha1.Application) bool) []v1
 	return result
 }
 
-func (d *AppDirectory) AddApp(app v1alpha1.Application) {
+// AddApp records which paths in repoURL affect the app.
+func (d *AppDirectory) AddApp(repoURL string, app v1alpha1.Application) {
 	if _, exists := d.appsMap[app.Name]; exists {
 		log.Debug().Caller().Msgf("app %s already exists", app.Name)
 		return
 	}
 
-	for _, src := range getSources(app) {
-		sourcePath := src.Path
-		log.Debug().
-			Caller().
-			Str("appName", app.Name).
-			Str("cluster-name", app.Spec.Destination.Name).
-			Str("cluster-server", app.Spec.Destination.Server).
-			Str("source", sourcePath).
-			Msg("add app")
+	dirs, files := sourcePaths(app, repoURL)
+	log.Debug().
+		Caller().
+		Str("appName", app.Name).
+		Str("cluster-name", app.Spec.Destination.Name).
+		Str("cluster-server", app.Spec.Destination.Server).
+		Strs("dirs", dirs).
+		Strs("files", files).
+		Msg("add app")
 
-		d.appsMap[app.Name] = app
-		d.addDir(app.Name, sourcePath)
-
-		// handle extra helm paths
-		if helm := src.Helm; helm != nil {
-			for _, param := range helm.FileParameters {
-				path := filepath.Join(sourcePath, param.Path)
-				d.addFile(app.Name, path)
-			}
-
-			for _, valueFilePath := range helm.ValueFiles {
-				path := filepath.Join(sourcePath, valueFilePath)
-				d.addFile(app.Name, path)
-			}
-		}
+	d.appsMap[app.Name] = app
+	for _, dir := range dirs {
+		d.addDir(app.Name, dir)
+	}
+	for _, file := range files {
+		d.addFile(app.Name, file)
 	}
 }
 
 func getSources(app v1alpha1.Application) []v1alpha1.ApplicationSource {
 	if !app.Spec.HasMultipleSources() {
-		return []v1alpha1.ApplicationSource{*app.Spec.Source}
+		return []v1alpha1.ApplicationSource{app.Spec.GetSource()}
 	}
 
 	return app.Spec.Sources
@@ -226,7 +214,7 @@ func (d *AppDirectory) addFile(appName, path string) {
 	d.appFiles[path] = append(d.appFiles[path], appName)
 }
 
-func (d *AppDirectory) RemoveApp(app v1alpha1.Application) {
+func (d *AppDirectory) RemoveApp(repoURL string, app v1alpha1.Application) {
 	log.Debug().
 		Caller().
 		Str("appName", app.Name).
@@ -237,23 +225,13 @@ func (d *AppDirectory) RemoveApp(app v1alpha1.Application) {
 	// remove app from appsMap
 	delete(d.appsMap, app.Name)
 
-	// Clean up app from appDirs
-	sourcePath := getSourcePath(app)
-	d.appDirs[sourcePath] = removeFromSlice[string](d.appDirs[sourcePath], app.Name, func(a, b string) bool { return a == b })
-
-	// Clean up app from appFiles
-	src := app.Spec.GetSource()
-	srcPath := src.Path
-	if helm := src.Helm; helm != nil {
-		for _, param := range helm.FileParameters {
-			path := filepath.Join(srcPath, param.Path)
-			d.appFiles[path] = removeFromSlice[string](d.appFiles[path], app.Name, func(a, b string) bool { return a == b })
-		}
-
-		for _, valueFilePath := range helm.ValueFiles {
-			path := filepath.Join(srcPath, valueFilePath)
-			d.appFiles[path] = removeFromSlice[string](d.appFiles[path], app.Name, func(a, b string) bool { return a == b })
-		}
+	isApp := func(a, b string) bool { return a == b }
+	dirs, files := sourcePaths(app, repoURL)
+	for _, dir := range dirs {
+		d.appDirs[dir] = removeFromSlice(d.appDirs[dir], app.Name, isApp)
+	}
+	for _, file := range files {
+		d.appFiles[file] = removeFromSlice(d.appFiles[file], app.Name, isApp)
 	}
 }
 

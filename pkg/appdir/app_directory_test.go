@@ -31,7 +31,7 @@ func TestPathsAreJoinedProperly(t *testing.T) {
 		},
 	}
 
-	rad.AddApp(app1)
+	rad.AddApp(app1.Spec.Source.RepoURL, app1)
 
 	assert.Equal(t, map[string]v1alpha1.Application{
 		"test-app": app1,
@@ -99,6 +99,32 @@ func TestShouldInclude(t *testing.T) {
 			assert.Equal(t, tc.expected, actual)
 		})
 	}
+}
+
+func TestShouldInclude_MultiSource(t *testing.T) {
+	testcases := map[string]struct {
+		revisions []string
+		expected  bool
+	}{
+		"pinned chart first, values on the branch": {[]string{"1.2.0", "main"}, true},
+		"values on the branch first":               {[]string{"main", "1.2.0"}, true},
+		"pinned chart first, values on HEAD":       {[]string{"1.2.0", "HEAD"}, true},
+		"no source on the branch":                  {[]string{"1.2.0", "staging"}, false},
+	}
+
+	for name, tc := range testcases {
+		t.Run(name, func(t *testing.T) {
+			var app v1alpha1.Application
+			for _, revision := range tc.revisions {
+				app.Spec.Sources = append(app.Spec.Sources, v1alpha1.ApplicationSource{TargetRevision: revision})
+			}
+			assert.Equal(t, tc.expected, shouldInclude(app, "main"))
+		})
+	}
+}
+
+func TestShouldInclude_NoSource(t *testing.T) {
+	assert.NotPanics(t, func() { shouldInclude(v1alpha1.Application{}, "main") })
 }
 
 func TestDirContainsPath(t *testing.T) {
@@ -184,7 +210,7 @@ func TestFindAppsBasedOnChangeList_RootPath(t *testing.T) {
 			},
 		},
 	}
-	d.AddApp(app)
+	d.AddApp(app.Spec.Source.RepoURL, app)
 
 	changeList := []string{
 		"charts/appchart/templates/_helpers.tpl",
