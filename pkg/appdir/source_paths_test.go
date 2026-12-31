@@ -1,7 +1,9 @@
 package appdir
 
 import (
+	"io/fs"
 	"testing"
+	"testing/fstest"
 
 	"github.com/argoproj/argo-cd/v3/pkg/apis/application/v1alpha1"
 	"github.com/stretchr/testify/assert"
@@ -101,4 +103,48 @@ func TestMultiSourceUpdateDropsOldPaths(t *testing.T) {
 
 	assert.Empty(t, appsFor(v2a, liveRepo, "old.yaml"))
 	assert.Equal(t, []string{"prod"}, appsFor(v2a, liveRepo, "new.yaml"))
+}
+
+// matchedWithKustomize matches the way ArgocdMatcher does, with the kustomize walk merged in.
+func matchedWithKustomize(v2a VcsToArgoMap, rootFS fs.FS, changed string) []string {
+	names := []string{}
+	directory := v2a.GetAppsInRepo(liveRepo).Union(v2a.WalkKustomizeApps(liveRepo, rootFS))
+	for _, app := range directory.FindAppsBasedOnChangeList([]string{changed}, "main") {
+		names = append(names, app.Name)
+	}
+	return names
+}
+
+func TestWalkKustomizeApps_MultiSource(t *testing.T) {
+	rootFS := fstest.MapFS{
+		"apps/prod/kustomization.yaml": {Data: []byte("resources: [../../base]\n")},
+		"base/kustomization.yaml":      {Data: []byte("resources: [app.yaml]\n")},
+		"base/app.yaml":                {},
+	}
+	chart := v1alpha1.ApplicationSource{
+		RepoURL: "https://charts.example.com", Chart: "platform", TargetRevision: "1.2.0",
+		Helm: &v1alpha1.ApplicationSourceHelm{ValueFiles: []string{"$values/clusters/prod.yaml"}},
+	}
+	overlay := v1alpha1.ApplicationSource{RepoURL: liveRepo, TargetRevision: "main", Path: "apps/prod"}
+
+	tests := map[string]struct {
+		sources  []v1alpha1.ApplicationSource
+		changed  string
+		expected []string
+	}{
+		"chart first, unrelated file":            {[]v1alpha1.ApplicationSource{chart, valuesSource()}, "aws/vpc/main.tf", []string{}},
+		"values first, unrelated file":           {[]v1alpha1.ApplicationSource{valuesSource(), chart}, "aws/vpc/main.tf", []string{}},
+		"chart first, its values file":           {[]v1alpha1.ApplicationSource{chart, valuesSource()}, "clusters/prod.yaml", []string{"prod"}},
+		"base of an overlay that isn't first":    {[]v1alpha1.ApplicationSource{chart, valuesSource(), overlay}, "base/app.yaml", []string{"prod"}},
+		"overlay that isn't first, unrelated":    {[]v1alpha1.ApplicationSource{chart, valuesSource(), overlay}, "aws/vpc/main.tf", []string{}},
+		"git chart's path isn't in this repo":    {[]v1alpha1.ApplicationSource{gitChart(nil), valuesSource()}, "cluster/main.tf", []string{}},
+		"plain source at the root still matches": {[]v1alpha1.ApplicationSource{{RepoURL: liveRepo, TargetRevision: "main"}, chart}, "aws/vpc/main.tf", []string{"prod"}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			v2a := NewVcsToArgoMap("user")
+			v2a.AddApp(multiSourceApp("prod", tc.sources...))
+			assert.Equal(t, tc.expected, matchedWithKustomize(v2a, rootFS, tc.changed))
+		})
+	}
 }

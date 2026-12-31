@@ -70,18 +70,20 @@ func (v2a VcsToArgoMap) WalkKustomizeApps(cloneURL string, rootFS fs.FS) *AppDir
 	)
 
 	for _, app := range apps {
-		appPath := app.Spec.GetSource().Path
-
-		kustomizePath := filepath.Join(appPath, "kustomization.yaml")
-		kustomizeFiles, kustomizeDir, err := kustomize.ProcessKustomizationFile(rootFS, kustomizePath)
-		if err != nil {
-			log.Error().Err(err).Msgf("failed to parse kustomize.yaml in %s", appPath)
-		}
-		for _, file := range kustomizeFiles {
-			result.addFile(app.Name, file)
-		}
-		for _, dir := range kustomizeDir {
-			result.addDir(app.Name, dir)
+		// Only this repo's paths: a chart's empty path would read as the repo root and match every file.
+		appPaths, _ := sourcePaths(app, cloneURL)
+		for _, appPath := range appPaths {
+			kustomizePath := filepath.Join(appPath, "kustomization.yaml")
+			kustomizeFiles, kustomizeDir, err := kustomize.ProcessKustomizationFile(rootFS, kustomizePath)
+			if err != nil {
+				log.Error().Err(err).Msgf("failed to parse kustomize.yaml in %s", appPath)
+			}
+			for _, file := range kustomizeFiles {
+				result.addFile(app.Name, file)
+			}
+			for _, dir := range kustomizeDir {
+				result.addDir(app.Name, dir)
+			}
 		}
 	}
 
